@@ -1,0 +1,26 @@
+{
+  "name": "@ares/flow",
+  "version": "1.0.0",
+  "description": "Flow control and execution utilities",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "flow",
+    "flow-control",
+    "try"
+  ],
+  "author": "Roberto Stefani",
+  "license": "MIT",
+  "dependencies": {
+    "@ares/data-arrays": "workspace:^",
+    "@ares/data-objects": "workspace:^",
+    "@ares/data-structures": "workspace:^"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./*": "./src/*"
+  }
+}
