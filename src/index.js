@@ -12,10 +12,10 @@ import { setProxy, TreeNode } from "@ares/data-structures";
  */
 export function tryTo(action, done, fail, consoleManager = console) {
   let ret = null;
-  if (done == null) {
+  if (done === null) {
     done = (res) => res;
   }
-  if (fail == null) {
+  if (fail === null) {
     fail = (e) => e;
   }
   const failWrap = (e)=> { 
@@ -52,6 +52,28 @@ export function tryTo(action, done, fail, consoleManager = console) {
  * @param {Function} fail Callback invoked when `action` fails, and again when the returned value is falsy.
  * @returns {*} The value returned by `tryTo(action, done, fail)`.
  */
+async function _handleWhenFailure(ret, action, fail, consoleManager) {
+  let result = fail(ret);
+  if (result instanceof Promise) {
+    result = await result;
+  }
+  consoleManager.warn(
+    `[WARN] tryTo: warning - ${
+      action instanceof Function ? action.toString() : action
+    }`,
+    result,
+  );
+  return result;
+}
+
+async function _handleWhenSuccess(ret, done) {
+  let result = done(ret);
+  if (result instanceof Promise) {
+    result = await result;
+  }
+  return result;
+}
+
 export async function when(
   action,
   done = null,
@@ -63,34 +85,16 @@ export async function when(
     const fixedAction = action;
     action = () => fixedAction;
   }
-  if (failureCondition == null) {
-    failureCondition = (v) => !v;
-  }
-  if (done == null) {
-    done = (res) => res;
-  }
-  if (fail == null) {
-    fail = (e) => e;
-  }
-  let ret = await tryTo(action, (res) => res, fail, consoleManager);
+  failureCondition = failureCondition ?? ((v) => !v);
+  done = done ?? ((res) => res);
+  fail = fail ?? ((e) => e);
+
+  const ret = await tryTo(action, (res) => res, fail, consoleManager);
+
   if (failureCondition(ret)) {
-    ret = fail(ret);
-    if (ret instanceof Promise) {
-      ret = await ret;
-    }
-    consoleManager.warn(
-      `[WARN] tryTo: warning - ${
-        action instanceof Function ? action.toString() : action
-      }`,
-      ret,
-    );
-  } else {
-    ret = done(ret);
-    if (ret instanceof Promise) {
-      ret = await ret;
-    }
+    return _handleWhenFailure(ret, action, fail, consoleManager);
   }
-  return ret;
+  return _handleWhenSuccess(ret, done);
 }
 
 /**
@@ -102,7 +106,7 @@ export async function when(
  * @param {*} consoleManager Console manager to use for logging.
  * @returns {*} The value returned by `when(action, done, fail, ...)`.
  */
-export async function whenAll(
+export function whenAll(
   actions,
   done = null,
   fail = null,
@@ -123,7 +127,7 @@ export async function whenAll(
  * @returns {*} The value returned by `when(action, done, ...)`.
  * @throws {Error} Thrown when `action` fails or when `when()` triggers its failure branch.
  */
-export async function whenOrException(
+export function whenOrException(
   action,
   done = null,
   fail = "actionFailed",
@@ -150,7 +154,7 @@ export async function whenOrException(
  * @returns {*} The value returned by `whenAll(actions, done, fail, ...)`.
  * @throws {Error} Thrown when any of the actions fail or when `whenAll()` triggers its failure branch.
  */
-export async function whenAllOrException(
+export function whenAllOrException(
   actions,
   done = null,
   fail = "actionFailed",
@@ -268,17 +272,19 @@ export class FlowNode extends TreeNode {
     ));
       return setProxy(callable, TreeNode.proxySettings());
     }
+    return undefined;
   }
 }
 
 export async function awaitIfNeeded(value){
     if(value instanceof Promise){
-        return await(value);
+        const res = await value;
+        return res;
     }
     return value;
 }
 
-export function ifElseCase(evaluator, cases){
+export function ifElseCase(evaluator, cases, defaultValueOrFunction = undefined){
     const result = evaluator();
     for(const [caseValue, action] of cases){
         if(typeof caseValue === "function" ){
@@ -287,5 +293,5 @@ export function ifElseCase(evaluator, cases){
             return action(result);
         }
     }
-    return undefined;
+    return typeof defaultValueOrFunction === "function" ? defaultValueOrFunction(result) : defaultValueOrFunction;
 }
